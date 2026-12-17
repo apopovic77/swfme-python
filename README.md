@@ -72,7 +72,7 @@ class ProcessLoadData(AtomarProcess):
         self.output["data"].value = data
 ```
 
-**Formularbeschreibung (#7384):** `InputParameter` nimmt optional `titel`, `hilfe` und `auswahl` (Liste von `{"wert", "titel"}`, Werte eindeutig). Das sind reine Metadaten für Formulare, etwa das Portal „Verwaltung“; die Typprüfung ändert sich nicht. `to_dict()` und `beschreibung()` geben sie nur aus, wenn sie gesetzt sind.
+**Formularbeschreibung (#7384):** `InputParameter` nimmt optional `titel`, `hilfe`, `format` (heute nur `"email"`) und `auswahl` (Liste von `{"wert", "titel"}`, Werte eindeutig). Das sind reine Metadaten für Formulare, etwa das Portal „Verwaltung“; die Typprüfung ändert sich nicht. `to_dict()` und `beschreibung()` geben sie nur aus, wenn sie gesetzt sind.
 
 ```python
 self.input.add(InputParameter("apps", list, required=False, titel="Apps",

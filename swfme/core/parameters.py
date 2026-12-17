@@ -15,6 +15,11 @@ class ParameterPhase(Enum):
     RUNTIME = "runtime"  # During process execution
 
 
+#: Bekannte Formate fuer Text-Eingaben (#7384); nur Beschreibung, die Pruefung
+#: macht der Aufrufer (etwa die Engine beim Ausloesen).
+FORMATE = frozenset({"email"})
+
+
 def _text_oder_none(wert: Any, feld: str, name: str) -> Optional[str]:
     """Reiner, nicht leerer Text oder None (#7384)."""
     if wert is None:
@@ -70,6 +75,7 @@ class Parameter:
         titel: Optional[str] = None,
         hilfe: Optional[str] = None,
         auswahl: Optional[List[Dict[str, str]]] = None,
+        format: Optional[str] = None,
     ):
         self.name = name
         self.param_type = param_type
@@ -80,6 +86,9 @@ class Parameter:
         self.titel = _text_oder_none(titel, "titel", name)
         self.hilfe = _text_oder_none(hilfe, "hilfe", name)
         self.auswahl = _auswahl_pruefen(auswahl, name)
+        if format is not None and format not in FORMATE:
+            raise ValueError(f"Parameter '{name}': format muss eines von {sorted(FORMATE)} sein")
+        self.format = format
         self._value: Optional[Any] = default
         self._locked = False
         self.phase = ParameterPhase.INIT
@@ -187,6 +196,8 @@ class Parameter:
             aus["hilfe"] = self.hilfe
         if self.auswahl is not None:
             aus["auswahl"] = [dict(a) for a in self.auswahl]
+        if self.format is not None:
+            aus["format"] = self.format
         return aus
 
     def __repr__(self) -> str:
@@ -215,9 +226,10 @@ class InputParameter(Parameter):
         titel: Optional[str] = None,
         hilfe: Optional[str] = None,
         auswahl: Optional[List[Dict[str, str]]] = None,
+        format: Optional[str] = None,
     ):
         super().__init__(name, param_type, required, default, description,
-                         titel=titel, hilfe=hilfe, auswahl=auswahl)
+                         titel=titel, hilfe=hilfe, auswahl=auswahl, format=format)
 
 
 class OutputParameter(Parameter):

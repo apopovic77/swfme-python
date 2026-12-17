@@ -284,3 +284,9 @@ class TestFormularBeschreibung7384:
         quelle[0]["wert"] = "b"
         p.beschreibung()["auswahl"][0]["wert"] = "c"
         assert p.auswahl[0]["wert"] == "a"
+
+    def test_format_email(self):
+        p = InputParameter("email", str, format="email")
+        assert p.beschreibung() == {"format": "email"}
+        with pytest.raises(ValueError):
+            InputParameter("email", str, format="telefon")
