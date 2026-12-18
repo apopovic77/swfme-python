@@ -5,7 +5,7 @@ Type-safe input/output parameters for processes.
 Inspired by the original sWFME C# implementation (2010).
 """
 
-from typing import Any, Optional, Type, get_origin, get_args
+from typing import Any, Dict, List, Optional, Type, get_origin, get_args
 from enum import Enum
 
 
@@ -13,6 +13,48 @@ class ParameterPhase(Enum):
     """Parameter lifecycle phase"""
     INIT = "init"  # During process initialization
     RUNTIME = "runtime"  # During process execution
+
+
+#: Bekannte Formate fuer Text-Eingaben (#7384); nur Beschreibung, die Pruefung
+#: macht der Aufrufer (etwa die Engine beim Ausloesen).
+FORMATE = frozenset({"email"})
+
+
+def _text_oder_none(wert: Any, feld: str, name: str) -> Optional[str]:
+    """Reiner, nicht leerer Text oder None (#7384)."""
+    if wert is None:
+        return None
+    if not isinstance(wert, str) or not wert.strip():
+        raise ValueError(f"Parameter '{name}': {feld} muss ein nicht leerer Text sein")
+    return wert
+
+
+def _text_pflicht(wert: Any, feld: str, name: str) -> str:
+    """Reiner, nicht leerer Text, ohne None (#7384, ReviewCodex 37139 H1)."""
+    if wert is None:
+        raise ValueError(f"Parameter '{name}': {feld} muss ein nicht leerer Text sein")
+    return _text_oder_none(wert, feld, name)
+
+
+def _auswahl_pruefen(auswahl: Any, name: str) -> Optional[List[Dict[str, str]]]:
+    """`auswahl` als Liste von {wert, titel}, Werte eindeutig (#7384)."""
+    if auswahl is None:
+        return None
+    if not isinstance(auswahl, list) or not auswahl:
+        raise ValueError(f"Parameter '{name}': auswahl muss eine nicht leere Liste sein")
+    gesehen = set()
+    aus = []
+    for eintrag in auswahl:
+        if not isinstance(eintrag, dict) or set(eintrag) != {"wert", "titel"}:
+            raise ValueError(f"Parameter '{name}': jeder Eintrag in auswahl braucht genau wert und titel")
+        # Beide Felder sind Pflicht: None gilt hier nicht als "keine Angabe".
+        wert = _text_pflicht(eintrag["wert"], "auswahl.wert", name)
+        titel = _text_pflicht(eintrag["titel"], "auswahl.titel", name)
+        if wert in gesehen:
+            raise ValueError(f"Parameter '{name}': Wert '{wert}' steht zweimal in auswahl")
+        gesehen.add(wert)
+        aus.append({"wert": wert, "titel": titel})
+    return aus
 
 
 class Parameter:
@@ -37,12 +79,24 @@ class Parameter:
         param_type: Type,
         required: bool = True,
         default: Any = None,
-        description: str = ""
+        description: str = "",
+        titel: Optional[str] = None,
+        hilfe: Optional[str] = None,
+        auswahl: Optional[List[Dict[str, str]]] = None,
+        format: Optional[str] = None,
     ):
         self.name = name
         self.param_type = param_type
         self.required = required
         self.description = description
+        # #7384: Beschreibung fuer Formulare (Portal "Verwaltung"). Reiner
+        # Text, nur Metadaten: Die Typpruefung unten aendert sich dadurch nicht.
+        self.titel = _text_oder_none(titel, "titel", name)
+        self.hilfe = _text_oder_none(hilfe, "hilfe", name)
+        self.auswahl = _auswahl_pruefen(auswahl, name)
+        if format is not None and format not in FORMATE:
+            raise ValueError(f"Parameter '{name}': format muss eines von {sorted(FORMATE)} sein")
+        self.format = format
         self._value: Optional[Any] = default
         self._locked = False
         self.phase = ParameterPhase.INIT
@@ -137,8 +191,22 @@ class Parameter:
             "required": self.required,
             "description": self.description,
             "phase": self.phase.value,
-            "locked": self._locked
+            "locked": self._locked,
+            **self.beschreibung(),
         }
+
+    def beschreibung(self) -> dict:
+        """#7384: nur die gesetzten Formularfelder (titel, hilfe, auswahl)."""
+        aus = {}
+        if self.titel is not None:
+            aus["titel"] = self.titel
+        if self.hilfe is not None:
+            aus["hilfe"] = self.hilfe
+        if self.auswahl is not None:
+            aus["auswahl"] = [dict(a) for a in self.auswahl]
+        if self.format is not None:
+            aus["format"] = self.format
+        return aus
 
     def __repr__(self) -> str:
         return f"Parameter(name='{self.name}', type={self.param_type.__name__}, value={self._value})"
@@ -162,9 +230,14 @@ class InputParameter(Parameter):
         param_type: Type,
         required: bool = True,
         default: Any = None,
-        description: str = ""
+        description: str = "",
+        titel: Optional[str] = None,
+        hilfe: Optional[str] = None,
+        auswahl: Optional[List[Dict[str, str]]] = None,
+        format: Optional[str] = None,
     ):
-        super().__init__(name, param_type, required, default, description)
+        super().__init__(name, param_type, required, default, description,
+                         titel=titel, hilfe=hilfe, auswahl=auswahl, format=format)
 
 
 class OutputParameter(Parameter):

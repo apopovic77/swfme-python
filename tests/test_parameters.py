@@ -246,3 +246,47 @@ class TestParameterSet:
         assert "param2" in data
         assert data["param1"]["value"] == 10
         assert data["param2"]["value"] == "test"
+
+
+class TestFormularBeschreibung7384:
+    """#7384: titel, hilfe, auswahl als reine Metadaten am Parameter."""
+
+    def test_felder_gesetzt_und_in_to_dict(self):
+        p = InputParameter("apps", list, required=False, titel="Apps", hilfe="Welche Apps.",
+                           auswahl=[{"wert": "agentos-team", "titel": "AgentOS Team"}])
+        assert p.titel == "Apps" and p.hilfe == "Welche Apps."
+        assert p.beschreibung() == {"titel": "Apps", "hilfe": "Welche Apps.",
+                                    "auswahl": [{"wert": "agentos-team", "titel": "AgentOS Team"}]}
+        assert p.to_dict()["auswahl"][0]["wert"] == "agentos-team"
+
+    def test_ohne_felder_bleibt_to_dict_wie_bisher(self):
+        p = InputParameter("email", str)
+        d = p.to_dict()
+        assert "titel" not in d and "hilfe" not in d and "auswahl" not in d
+        assert p.beschreibung() == {}
+
+    @pytest.mark.parametrize("auswahl", [
+        [], "team", [{"wert": "a"}], [{"wert": "a", "titel": "A", "x": 1}],
+        [{"wert": "a", "titel": "A"}, {"wert": "a", "titel": "B"}], [{"wert": "", "titel": "A"}],
+    ])
+    def test_kaputte_auswahl_wird_abgelehnt(self, auswahl):
+        with pytest.raises(ValueError):
+            InputParameter("apps", list, auswahl=auswahl)
+
+    @pytest.mark.parametrize("feld", ["titel", "hilfe"])
+    def test_leerer_text_wird_abgelehnt(self, feld):
+        with pytest.raises(ValueError):
+            InputParameter("x", str, **{feld: "  "})
+
+    def test_auswahl_ist_eine_kopie(self):
+        quelle = [{"wert": "a", "titel": "A"}]
+        p = InputParameter("x", str, auswahl=quelle)
+        quelle[0]["wert"] = "b"
+        p.beschreibung()["auswahl"][0]["wert"] = "c"
+        assert p.auswahl[0]["wert"] == "a"
+
+    def test_format_email(self):
+        p = InputParameter("email", str, format="email")
+        assert p.beschreibung() == {"format": "email"}
+        with pytest.raises(ValueError):
+            InputParameter("email", str, format="telefon")
