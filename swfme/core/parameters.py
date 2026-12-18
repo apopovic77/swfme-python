@@ -29,6 +29,13 @@ def _text_oder_none(wert: Any, feld: str, name: str) -> Optional[str]:
     return wert
 
 
+def _text_pflicht(wert: Any, feld: str, name: str) -> str:
+    """Reiner, nicht leerer Text, ohne None (#7384, ReviewCodex 37139 H1)."""
+    if wert is None:
+        raise ValueError(f"Parameter '{name}': {feld} muss ein nicht leerer Text sein")
+    return _text_oder_none(wert, feld, name)
+
+
 def _auswahl_pruefen(auswahl: Any, name: str) -> Optional[List[Dict[str, str]]]:
     """`auswahl` als Liste von {wert, titel}, Werte eindeutig (#7384)."""
     if auswahl is None:
@@ -40,8 +47,9 @@ def _auswahl_pruefen(auswahl: Any, name: str) -> Optional[List[Dict[str, str]]]:
     for eintrag in auswahl:
         if not isinstance(eintrag, dict) or set(eintrag) != {"wert", "titel"}:
             raise ValueError(f"Parameter '{name}': jeder Eintrag in auswahl braucht genau wert und titel")
-        wert = _text_oder_none(eintrag["wert"], "auswahl.wert", name)
-        titel = _text_oder_none(eintrag["titel"], "auswahl.titel", name)
+        # Beide Felder sind Pflicht: None gilt hier nicht als "keine Angabe".
+        wert = _text_pflicht(eintrag["wert"], "auswahl.wert", name)
+        titel = _text_pflicht(eintrag["titel"], "auswahl.titel", name)
         if wert in gesehen:
             raise ValueError(f"Parameter '{name}': Wert '{wert}' steht zweimal in auswahl")
         gesehen.add(wert)
